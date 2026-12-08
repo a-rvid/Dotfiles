@@ -1,0 +1,8 @@
+[shell.panel]
+transparency_mode = "glass"
+island_mode = true
+island_radius = 16
+island_gap = 14
+[bar.default]
+background_opacity = 0.3
+widget_background_opacity = 0.42

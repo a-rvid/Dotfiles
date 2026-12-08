@@ -1,0 +1,7 @@
+[shell.launcher]
+layout = "simple"
+categories = false
+compact = true
+[shell.launcher.providers."notfinaldev/spotify:tracks"]
+prefix = "sp"
+global = true 

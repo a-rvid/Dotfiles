@@ -1,0 +1,23 @@
+[bar.default]
+thickness = 26
+start = ["launcher", "wallpaper", "workspaces", "swaytabs", "cat"]
+panel_overlap = 18
+margin_top = 18
+margin_left = 26
+margin_right = 26
+margin_bottom = 10
+border_radius = 18
+widget_spacing = 8
+widget_padding_h = 10
+widget_padding_v = 4
+contact_shadow = false
+
+[widget.workspaces]
+focused_color = "primary"
+occupied_color = "secondary"
+
+[widget.swaytabs]
+type = "me/swaytabs:tabs"
+
+[shell.panel]
+shadow = false

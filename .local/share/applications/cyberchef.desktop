@@ -1,0 +1,9 @@
+
+[Desktop Entry]
+Type=Application
+Name=CyberChef
+Comment=The Cyber Swiss Army Knife
+Exec=sh -c 'xdg-open "$HOME/.local/share/cyberchef/CyberChef_v11.6.0.html"'
+Icon=cyberchef
+Terminal=false
+Categories=Utility;Development;

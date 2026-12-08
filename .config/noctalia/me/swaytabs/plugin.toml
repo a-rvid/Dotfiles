@@ -1,0 +1,9 @@
+id = "me/swaytabs"
+name = "Sway Tabs"
+version = "0.2.0"
+plugin_api = 32
+author = "me"
+
+[[widget]]
+id = "tabs"
+entry = "widget.luau"

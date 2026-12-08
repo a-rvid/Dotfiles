@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=It-Tools
+Comment=Handy online tools for developers
+Exec=xdg-open https://it-tools.tech
+Icon=it-tools
+Terminal=false
+Categories=Utility;Development;

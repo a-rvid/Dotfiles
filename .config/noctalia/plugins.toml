@@ -1,0 +1,8 @@
+[plugins]
+enabled = ["me/swaytabs"]
+
+[[plugins.source]]
+name = "local-me"
+kind = "path"
+location = "/home/user/.config/noctalia/me"
+enabled = true

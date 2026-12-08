@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Emacs
+GenericName=Text Editor
+Comment=Edit text
+Type=Application
+MimeType=text/plain;
+Exec=env GDK_SCALE=1 GDK_DPI_SCALE=0.9 emacsclient -c -a emacs %F
+Icon=emacs
+Terminal=false
+Categories=Development;TextEditor;
+StartupNotify=true
+Keywords=emacs;editor;text;

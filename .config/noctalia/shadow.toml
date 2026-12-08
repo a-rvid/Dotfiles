@@ -1,0 +1,15 @@
+[shell.shadow]
+alpha = 0
+
+[shell.panel]
+shadow = false
+
+[bar.default]
+shadow = false
+contact_shadow = false 
+
+[dock]
+shadow = false
+
+[shell]
+popup_shadows = false 
