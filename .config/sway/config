@@ -3,6 +3,9 @@ titlebar_border_thickness 0
 titlebar_padding 0 0
 font pango:monospace 1
 
+output 'AOC 24G4 12VR9HA002571' mode 1920x1080@180.003Hz position 0,0
+animation_duration_ms 250
+
 #                       border     background  text       indicator  child_border
 client.focused          #00000000  #00000000   #00000000  #00000000  #88c0d0
 client.focused_inactive #00000000  #00000000   #00000000  #00000000  #4c566a
