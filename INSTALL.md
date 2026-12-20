@@ -1,93 +1,101 @@
-# NixOS installation plan
+# Install NixOS
 
-This is a plan for a **fresh, encrypted installation**, not a partitioning
-recipe. Nothing has been installed or erased yet. The disk layout remains
-undecided; do not run installation commands until it is chosen and verified.
+This recipe erases **one dedicated disk**. It does not preserve Fedora or any
+other data on that disk. Back up anything you need first. If NixOS will share
+a disk with Fedora, stop here: do not use the partitioning commands below.
 
-## Decisions and preparation
+## 1. Boot the installer
 
-1. Decide whether NixOS gets a separate disk or shares one with Fedora.
-   Identify which existing partitions and data must remain untouched. Decide
-   the EFI System Partition (ESP), encrypted LUKS container, filesystem,
-   Btrfs subvolumes if used, and swap/hibernation arrangement.
-2. The current systemd-boot configuration expects an accessible boot
-   partition; mounting an ESP at `/boot` is one option. If choosing another
-   layout, adjust the bootloader configuration to match. The ESP and boot
-   files are normally unencrypted. A shared ESP or EFI boot entries may
-   affect Fedora's boot setup, so plan and back them up before changing them.
-   Secure Boot signing is not configured in this flake; plan the firmware
-   settings or signing setup before installation.
-3. Back up personal files, SSH keys, account recovery information, and any
-   application data to separate media. Verify that the backup can be restored.
-   Keep recovery media and your LUKS recovery method available.
-4. Prepare official NixOS installation media, verify its download, boot it
-   in UEFI mode, and connect to the internet. Check that the installer can see
-   the intended disk and the hardware. This flake targets `x86_64-linux`.
-5. Decide the username and home directory. The checked-in configuration uses
-   `user` and `/home/user`; change both the host and Home Manager settings if
-   another account name is wanted.
+Download and verify the official **NixOS minimal x86_64 ISO**. Boot it in UEFI
+mode with Secure Boot disabled (this config does not set up signing), connect
+to the internet, and plug in the USB drive containing a copy of this
+repository. Make sure that copy includes the untracked Nix files.
 
-## Install after the layout is decided
+Become root and identify the target disk by model and size:
 
-1. Prepare the chosen storage and LUKS encryption **only after independently
-   confirming the device identifiers and backups**. This plan intentionally
-   provides no partitioning, formatting, or LUKS creation commands.
-2. Unlock and mount the intended root at `/mnt` and mount the other chosen
-   filesystems, including the boot partition, at their target locations under
-   `/mnt`. Verify the mounts and free space before continuing.
-3. Make this repository available at a writable absolute path in the live
-   environment. The flake and Nix files are currently untracked until added
-   to Git, so ensure the copy includes them. Set `REPO` to that path:
+```sh
+sudo -i
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL
+ls -l /dev/disk/by-id/
+```
 
-   ```sh
-   REPO=/absolute/path/to/Dotfiles
-   ```
+## 2. Partition and encrypt the dedicated disk
 
-4. Generate the target hardware configuration and replace the checked-in
-   placeholder:
+Set `DISK` to the whole-disk ID (not an ID ending in `-part1`). Check its model
+and size again before continuing. These commands erase the selected disk.
 
-   ```sh
-   sudo nixos-generate-config --root /mnt
-   cp /mnt/etc/nixos/hardware-configuration.nix "$REPO/nix/hosts/laptop/hardware-configuration.nix"
-   ```
+```sh
+DISK=/dev/disk/by-id/REPLACE_WITH_WHOLE_DISK_ID
+ESP="${DISK}-part1"
+CRYPT="${DISK}-part2"
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS,MODEL,SERIAL "$DISK"
+read -r -p "Type WIPE to erase this entire disk: " answer
+[ "$answer" = WIPE ] || exit 1
 
-   Review the generated file carefully. Add or correct
-   `boot.initrd.luks.devices`, filesystem devices, subvolume mount options,
-   and swap as required by the chosen layout. The generated file may not
-   contain all encryption settings. The passphrase must be usable with the
-   keyboard layout available at early boot.
-5. Build before installing. This evaluates the actual repository, including
-   untracked files, but does not activate the system:
+parted --script "$DISK" mklabel gpt
+parted --script "$DISK" mkpart ESP fat32 1MiB 1025MiB
+parted --script "$DISK" set 1 esp on
+parted --script "$DISK" mkpart cryptroot 1025MiB 100%
+partprobe "$DISK"
+udevadm settle
 
-   ```sh
-   nix --extra-experimental-features 'nix-command flakes' build --no-link \
-     "path:$REPO#nixosConfigurations.laptop.config.system.build.toplevel"
-   ```
+mkfs.fat -F 32 -n NIXBOOT "$ESP"
+cryptsetup luksFormat --type luks2 "$CRYPT"
+cryptsetup open "$CRYPT" cryptroot
+mkfs.btrfs -L nixroot /dev/mapper/cryptroot
 
-   Resolve any build errors and recheck the mount points and hardware file.
-   The build alone does not prove that the disk layout can boot.
-6. Only when ready to install to the mounted target:
+mount -o subvolid=5 /dev/mapper/cryptroot /mnt
+btrfs subvolume create /mnt/@
+btrfs subvolume create /mnt/@home
+btrfs subvolume create /mnt/@nix
+umount /mnt
 
-   ```sh
-   sudo nixos-install --root /mnt --flake "path:$REPO#laptop"
-   sudo nixos-enter --root /mnt -c 'passwd user'
-   ```
+mount -o subvol=@,compress=zstd,noatime /dev/mapper/cryptroot /mnt
+mkdir -p /mnt/{boot,home,nix}
+mount -o subvol=@home,compress=zstd,noatime /dev/mapper/cryptroot /mnt/home
+mount -o subvol=@nix,compress=zstd,noatime /dev/mapper/cryptroot /mnt/nix
+mount "$ESP" /mnt/boot
+findmnt -R /mnt
+```
 
-   If the account name was changed, use that name instead. The installer may
-   update EFI boot entries. Do not copy passwords or keys into the repository
-   or the Nix store.
+This layout has no swap partition or hibernation. Keep the LUKS passphrase
+safe; add swap later if wanted.
 
-## First boot and recovery
+## 3. Generate hardware config and build
 
-- Boot the new NixOS entry, unlock the encrypted volume, and sign in. Confirm
-  that Fedora still boots if it was meant to be retained.
-- Test Niri, the internal and external displays, NVIDIA offload, suspend,
-  networking, Bluetooth, audio, screenshots, and clipboard history. Test the
-  requested applications, Spotify and Bitwarden setup, and local IT Tools as
-  described in the [README](README.md).
-- Restore personal data selectively. Back up conflicting dotfiles rather than
-  overwriting Home Manager's managed files. Keep the installation media and
-  backups until boot, unlock, and recovery have been tested.
-- Flatpak installations require network access, and their application commits
-  are not pinned by the flake lock. Verify that the requested apps finish
-  installing.
+Set `REPO` to the repository copy on the USB drive. Replace the placeholder
+hardware config in that copy with the generated file:
+
+```sh
+REPO=/absolute/path/to/Dotfiles
+nixos-generate-config --root /mnt
+cp /mnt/etc/nixos/hardware-configuration.nix \
+  "$REPO/nix/hosts/laptop/hardware-configuration.nix"
+```
+
+Review the generated file. Confirm it describes `/`, `/boot`, and the LUKS
+device. Then build the configured system:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' build --no-link \
+  "path:$REPO#nixosConfigurations.laptop.config.system.build.toplevel"
+```
+
+Do not install if the build fails or the generated mount/encryption settings
+are wrong.
+
+## 4. Install and set the account password
+
+These commands install to the filesystems mounted at `/mnt`:
+
+```sh
+nixos-install --root /mnt --flake "path:$REPO#laptop"
+nixos-enter --root /mnt -c 'passwd user'
+```
+
+Reboot, remove the USB, select the NixOS boot entry, and unlock the encrypted
+disk. If Fedora was meant to remain available, verify that it still boots.
+Test displays, NVIDIA offload, suspend, networking, audio, Bluetooth, and
+clipboard history. Keep backups and recovery media until boot and recovery
+have been tested. See the [README](README.md) for post-install application
+setup.
