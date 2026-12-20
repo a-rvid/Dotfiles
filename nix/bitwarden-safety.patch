@@ -1,0 +1,114 @@
+--- a/service.luau
++++ b/service.luau
+@@ -400,7 +400,10 @@ local function copySecret(value, notifyKey)
+   if type(value) ~= "string" or value == "" then
+     return false
+   end
+-  noctalia.copyToClipboard(value, "text/plain;charset=utf-8")
++  if not noctalia.copyToClipboard(value, "x-kde-passwordManagerHint") then
++    noctalia.notifyError(noctalia.tr("title"), "Could not copy to the clipboard.")
++    return false
++  end
+   scheduleClipboardClear(value)
+   if cfg("notify_on_copy") ~= false then
+     noctalia.notify(noctalia.tr("title"), noctalia.tr(notifyKey or "copied"))
+@@ -930,7 +930,7 @@ function onIpc(event, payload)
+     end
+     copyItemField(id, field)
+   elseif event == "autotype" then
+-    autotypeItem(payload)
++    noctalia.notifyError(noctalia.tr("title"), "Autotype is disabled; copy the password instead.")
+   elseif event == "generate" then
+     local mode = "password"
+     if type(payload) == "table" then
+@@ -950,13 +950,30 @@ function onIpc(event, payload)
+     end
+     doGenerate(mode)
+   elseif event == "login" then
+-    local clientId = nil
+-    local clientSecret = nil
+-    if type(payload) == "table" then
+-      clientId = payload.clientId
+-      clientSecret = payload.clientSecret
++    if opInFlight then
++      return
++    end
++    noctalia.state.set("command", { action = "ack" })
++    opInFlight = true
++    local started = noctalia.runAsync({ "foot", "-e", "bw", "login" }, function(result)
++      if type(result) ~= "table" or result.timedOut or result.exitCode ~= 0 then
++        opInFlight = false
++        noctalia.notifyError(noctalia.tr("title"), "Bitwarden login failed or was cancelled.")
++        pollStatus()
++        return
++      end
++      restartServe(function()
++        opInFlight = false
++        nextSlowPollTick = 0
++        setStatus({ serveUp = true, vault = "locked", error = "" })
++        pollStatus()
++        noctalia.togglePanel("noctalia/bitwarden:unlock")
++      end)
++    end, 300000)
++    if not started then
++      opInFlight = false
++      noctalia.notifyError(noctalia.tr("title"), "Could not open the login terminal.")
+     end
+-    doLogin(clientId, clientSecret)
+   elseif event == "open_panel" then
+     noctalia.togglePanel("noctalia/bitwarden:unlock")
+   elseif event == "open_login" then
+@@ -984,10 +1004,9 @@ function update()
+   if pendingClear ~= nil then
+     pendingClear.ticksLeft -= 1
+     if pendingClear.ticksLeft <= 0 then
+-      local current = noctalia.clipboardText()
+-      if current == pendingClear.text then
+-        noctalia.copyToClipboard("", "text/plain;charset=utf-8")
+-      end
++      if not noctalia.copyToClipboard(pendingClear.text, "application/x-noctalia-clear-if-unchanged") then
++        noctalia.notifyError(noctalia.tr("title"), "Could not clear the clipboard.")
++      end
+       pendingClear = nil
+     end
+   end
+--- a/fields.luau
++++ b/fields.luau
+@@ -83,15 +83,6 @@ local function renderFields(item)
+     ui.label({ text = if type(item.name) == "string" then item.name else "", color = "on_surface_variant" }),
+     ui.scroll({ flexGrow = 1, gap = 4 }, rows),
+     ui.row({ gap = 8, align = "end" }, {
+-      ui.button({
+-        text = noctalia.tr("panel.autotype"),
+-        variant = "primary",
+-        onClick = function()
+-          noctalia.state.set("command", { action = "autotype", id = item.id })
+-          clearPanelState()
+-          panel.close()
+-        end,
+-      }),
+       ui.button({
+         text = noctalia.tr("panel.close"),
+         variant = "ghost",
+--- a/launcher.luau
++++ b/launcher.luau
+@@ -554,18 +554,7 @@ function onActivate(id)
+   if id:sub(1, 5) == "item:" then
+     local itemId = id:sub(6)
+     if itemId ~= "" then
+-      local cached = nil
+-      for _, item in itemCache or {} do
+-        if item.id == itemId then
+-          cached = item
+-          break
+-        end
+-      end
+-      if cached ~= nil and not cached.hasFields and not alwaysPickField() then
+-        noctalia.state.set("command", { action = "copy", id = itemId })
+-      else
+-        fetchItemFields(itemId)
+-      end
++      noctalia.state.set("command", { action = "copy", id = itemId, field = "password" })
+     end
+   end
+ end

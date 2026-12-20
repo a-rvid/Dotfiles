@@ -54,7 +54,7 @@
 (setq make-backup-files nil)
 (setq auto-save-default nil)
 
-(defvar my/base-dir "/home/tony")
+(defvar my/base-dir (expand-file-name "~"))
 
 (defun my/set-base-dir ()
   "Set the root directory for searches."
@@ -99,7 +99,7 @@
 (defun my/find-emacs-config ()
   "Find files in emacs config dir."
   (interactive)
-  (let ((default-directory "/home/tony/.emacs.d/"))
+  (let ((default-directory user-emacs-directory))
     (consult-fd)))
 
 (defun my/switch-project ()

@@ -1,0 +1,55 @@
+--- a/src/shell/wayland/clipboard_service.cpp
++++ b/src/shell/wayland/clipboard_service.cpp
+@@ -893,6 +893,19 @@ bool ClipboardService::copyText(std::string text) {
+ }
+ 
+ bool ClipboardService::copyText(std::string text, const std::string& mimeType) {
++  if (mimeType == "application/x-noctalia-clear-if-unchanged") {
++    if (!m_selectionText.has_value() || *m_selectionText != text) {
++      return true;
++    }
++    if (m_device == nullptr || m_ops == nullptr) {
++      return false;
++    }
++    m_ops->deviceSetSelection(m_device, nullptr);
++    return true;
++  }
++  if (mimeType == "x-kde-passwordManagerHint") {
++    return copyData({"text/plain;charset=utf-8", "text/plain", mimeType}, {text.begin(), text.end()});
++  }
+   std::vector<std::uint8_t> data(text.begin(), text.end());
+   return copyData(mimeTypesForPayload(mimeType), std::move(data));
+ }
+--- a/tests/clipboard_service_test.cpp
++++ b/tests/clipboard_service_test.cpp
+@@ -217,6 +217,30 @@ int main() {
+ 
+   int offerIds[8] = {};
+ 
++  {
++    Harness harness;
++    const int initialClears = fake.clears;
++    simulateCopy(harness.clipboard, &offerIds[0], "text/plain;charset=utf-8", bytesOf("new content"));
++    TEST_CHECK(harness.clipboard.copyText("old secret", "application/x-noctalia-clear-if-unchanged"));
++    TEST_CHECK(fake.clears == initialClears);
++    TEST_CHECK(harness.clipboard.copyText("new content", "application/x-noctalia-clear-if-unchanged"));
++    TEST_CHECK(fake.clears == initialClears + 1);
++
++    TEST_CHECK(harness.clipboard.copyText("secret", "x-kde-passwordManagerHint"));
++    TEST_CHECK(std::ranges::find(fake.offeredMimeTypes, "x-kde-passwordManagerHint") != fake.offeredMimeTypes.end());
++    TEST_CHECK(std::ranges::find(fake.offeredMimeTypes, "text/plain;charset=utf-8") != fake.offeredMimeTypes.end());
++    fake.payload = bytesOf("secret");
++    fake.written = 0;
++    harness.clipboard.handleDataOffer(&offerIds[1]);
++    for (const auto& mimeType : fake.offeredMimeTypes) {
++      harness.clipboard.handleOfferMimeType(&offerIds[1], mimeType.c_str());
++    }
++    harness.clipboard.handleSelection(&offerIds[1]);
++    drainReads(harness.clipboard);
++    TEST_CHECK(harness.clipboard.clipboardText() == "secret");
++    TEST_CHECK(harness.clipboard.history().size() == 1);
++  }
++
+   {
+     // A complete image whose owner exits is claimed back by the shell.
+     Harness harness;
