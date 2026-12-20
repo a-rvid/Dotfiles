@@ -13,6 +13,7 @@ in
     emacs-pgtk
     foot
     gimp
+    hyprpicker
     imagemagick
     libheif
     (python3.withPackages (ps: with ps; [ numpy scipy pip ]))

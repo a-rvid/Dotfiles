@@ -71,6 +71,7 @@ binds {
     Mod+Shift+Q { close-window; }
     Mod+D { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
     Mod+V { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
+    Mod+C { spawn "hyprpicker" "--autocopy"; }
     Mod+S { spawn "noctalia" "msg" "panel-open" "launcher" "/win"; }
     Mod+Period { spawn "noctalia" "msg" "panel-open" "launcher" "/emo"; }
     Mod+Shift+E { quit; }

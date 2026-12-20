@@ -35,6 +35,7 @@ before using that form.
 | Super+Return | Open foot |
 | Super+D | Noctalia launcher |
 | Super+V | Clipboard history |
+| Super+C | Pick a screen color and copy its hex value |
 | Super+S | Search and switch to a window (`/win`) |
 | Super+. | Emoji picker (`/emo`; selection copies the emoji) |
 | Super+F | Fullscreen |
@@ -111,6 +112,6 @@ entry. It is bound to localhost, not the network.
 After installation, test login and lock/suspend, audio and microphone,
 networking/Bluetooth, display detection and refresh rate, graphics and blur,
 screenshots, and each Flatpak. Test Spotify authentication and playback,
-Bitwarden login/search/lock and clipboard expiry, and the local IT Tools and
-CyberChef launchers. The existing Emacs configuration installs its own Emacs
-packages on first use and therefore needs network access.
+Bitwarden login/search/lock and clipboard expiry, the color picker, and the
+local IT Tools and CyberChef launchers. The existing Emacs configuration
+installs its own Emacs packages on first use and therefore needs network access.
